@@ -1,11 +1,27 @@
 {
-  "background_color": "#ffffff",
-  "dir": "ltr",
+  "id": "/Pack-Android-/",
+  "name": "Pack",
+  "short_name": "Pack",
+  "description": "Seu pacote de ferramentas para Android e iOS.",
+  "start_url": "/Pack-Android-/",
+  "scope": "/Pack-Android-/",
   "display": "standalone",
-  "name": "Pack Android",
-  "orientation": "any",
-  "scope": "/",
-  "short_name": "Pack Android",
-  "start_url": "/",
-  "theme_color": "#e66f0b"
+  "orientation": "portrait",
+  "background_color": "#111111",
+  "theme_color": "#111111",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "/Pack-Android-/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/Pack-Android-/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
 }
