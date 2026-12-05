@@ -1,24 +1,11 @@
 {
-  "name": "PACK",
-  "short_name": "PACK",
-  "description": "Otimizador gamer",
-  "lang": "pt-BR",
-  "start_url": "./index.html",
+  "background_color": "#ffffff",
+  "dir": "ltr",
   "display": "standalone",
-  "orientation": "portrait",
-  "background_color": "#0b0b0c",
-  "theme_color": "#0b0b0c",
-  "icons": [
-  {
-    "src": "pack-192.png",
-    "sizes": "192x192",
-    "type": "image/png",
-    "purpose": "any"
-  },
-  {
-    "src": "pack-512.png",
-    "sizes": "512x512",
-    "type": "image/png",
-    "purpose": "any"
-  }
-    ]
+  "name": "Pack Android",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "Pack Android",
+  "start_url": "/",
+  "theme_color": "#e66f0b"
+}
