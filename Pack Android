@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0c">
+<title>PACK</title>
+<link rel="manifest" href="manifest.json">
+<style>
+:root{--bg:#0b0b0c;--card:#151517;--line:#2a2a2e;--or:#e8620c;--or2:#9a3d05;--tx:#f4f1ee;--mut:#9b9690}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--tx);font:15px/1.45 system-ui,sans-serif}
+main{padding:20px 16px 96px;max-width:560px;margin:auto;animation:in .25s ease}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}
+h1{font-size:30px;font-style:italic;font-weight:900;letter-spacing:.5px}
+h2{font-size:12px;color:var(--mut);margin:22px 0 8px;text-transform:uppercase;letter-spacing:1px}
+p{color:var(--mut)} .small{font-size:12px;margin-top:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat b{display:block;font-size:21px;color:var(--tx)} .stat span{font-size:12px;color:var(--mut)}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+.btn{display:block;width:100%;padding:14px;margin-top:10px;border-radius:14px;font-weight:800;background:linear-gradient(135deg,var(--or),var(--or2))}
+.btn.alt{background:var(--card);border:1px solid var(--or2)}
+.btn:active,.tool:active{transform:scale(.97)}
+.btn:disabled{opacity:.5}
+.tool{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;text-align:left}
+.tool svg{color:var(--or);margin-bottom:8px} .tool b{display:block;font-size:13px} .tool span{font-size:11px;color:var(--mut)}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#111113;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;padding:9px 0;font-size:10px;font-weight:700;color:var(--mut);display:flex;flex-direction:column;align-items:center;gap:3px}
+nav button.on{color:var(--or)}
+.row{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)} .row:last-child{border:0}
+.row span:first-child{color:var(--mut)} .row span:last-child{text-align:right}
+input[type=range]{width:100%;accent-color:var(--or)}
+select,input[type=text]{width:100%;padding:11px;background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:10px;margin-top:8px;font:inherit}
+canvas{width:100%;height:120px;margin-top:10px}
+#pad{height:300px;touch-action:none;background:var(--card);border:1px dashed var(--or2);border-radius:16px;margin-top:12px}
+#hud{position:relative;width:100%;aspect-ratio:20/9;background:#17171a;border:1px solid var(--or2);border-radius:10px;margin-top:12px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#hud div{position:absolute;transform:translate(-50%,-50%);border-radius:50%;background:#e8620c55;border:2px solid var(--or);display:flex;align-items:center;justify-content:center;font-size:8px;text-align:center;touch-action:none;user-select:none}
+#hud div.on{border-color:#fff}
+pre{white-space:pre-wrap;word-break:break-all;background:#000;padding:10px;border-radius:8px;font-size:11px;margin-top:8px}
+#arena{position:relative;height:360px;margin-top:12px;background:var(--card);border:1px solid var(--or2);border-radius:16px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#arena i{position:absolute;transform:translate(-50%,-50%);font-style:normal;pointer-events:none}
+#tg{width:30px;height:30px;border-radius:50%;background:var(--or)}
+#cr{font-size:36px;font-weight:300}
+</style>
+</head>
+<body>
+<main id="view"></main>
+<nav id="nav"></nav>
+<script>
+const N = window.PackNative || null;
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d } catch { return d } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
+const info = () => N ? JSON.parse(N.info()) : null;
+const gb = b => (b / 1073741824).toFixed(2) + ' GB';
+const THERM = ['Normal','Leve','Moderado','Severo','Crítico','Emergência','Desligando'];
+const NA = 'Indisponível';
+const icon = d => `<svg viewBox="0 0 24 24"><path d="${d}"/></svg>`;
+const I = {
+ home:'M3 11 12 3l9 8v10h-6v-6H9v6H3z', boost:'M13 2 4 14h7l-1 8 9-12h-7z',
+ aim:'M12 2v5M12 17v5M2 12h5M17 12h5M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14',
+ hud:'M2 6h20v12H2zM7 10v4M5 12h4M16 11h.01M18 13h.01', set:'M4 6h10M18 6h2M4 12h2M10 12h10M4 18h12M16 4v4M8 10v4M18 16v4',
+ fire:'M12 22c4 0 7-3 7-7 0-5-5-6-5-13-4 3-4 7-4 9-1-1-2-2-2-3-2 2-3 4-3 7 0 4 3 7 7 7z',
+ ping:'M2 9a15 15 0 0 1 20 0M5 13a10 10 0 0 1 14 0M8.5 16.5a5 5 0 0 1 7 0M12 20h.01',
+ touch:'M9 11V5a2 2 0 0 1 4 0v6l5 1a2 2 0 0 1 2 2l-1 8H10l-5-7a2 2 0 0 1 3-2l1 1', fps:'M4 18a9 9 0 1 1 16 0M12 15l4-5',
+ ram:'M3 7h18v9H3zM7 16v3M12 16v3M17 16v3M7 10v3M12 10v3M17 10v3', cpu:'M7 7h10v10H7zM10 3v4M14 3v4M10 17v4M14 17v4M3 10h4M3 14h4M17 10h4M17 14h4'
+};
+const TOOLS = [['boost','GAME BOOST','Diagnóstico e preparação','boost'],['ff','FREE FIRE BOOST','Preparar e abrir o jogo','fire'],['aim','AIM CONFIG','Perfis de sensibilidade','aim'],['ping','PING BOOST','Análise de conexão','ping'],['touch','TOUCH BOOST','Teste de toque','touch'],['fps','FPS BOOST','Tela e taxa de atualização','fps'],['hud','HUD CREATOR','Monte seu layout','hud'],['ram','RAM MONITOR','Memória ao vivo','ram'],['cpu','CPU MONITOR','Núcleos e frequências','cpu']];
+const NAV = [['home','INÍCIO','home'],['boost','BOOST','boost'],['aim','MIRA','aim'],['hud','HUD','hud'],['cfg','AJUSTES','set']];
+
+let page = 'home', history_ = [], timers = [], raf = 0;
+const every = (f, ms) => { f(); timers.push(setInterval(f, ms)) };
+const row = (a, b) => `<div class="row"><span>${a}</span><span>${b}</span></div>`;
+const btn = (t, a, alt) => `<button class="btn ${alt ? 'alt' : ''}" data-a="${a}">${t}</button>`;
+const head = (t, s) => `<h1>${t}</h1><p>${s}</p>`;
+const notice = () => N ? '' : '<div class="card"><p>Você está no navegador. Dados e ajustes do aparelho só funcionam no APK instalado.</p></div>';
+
+function stats(i) {
+  const s = (v, l) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`;
+  return s(i ? Math.round((1 - i.ramFree / i.ramTotal) * 100) + '%' : '—', 'RAM em uso') +
+    s(i?.batteryTemp != null ? i.batteryTemp.toFixed(1) + ' °C' : '—', 'Temperatura da bateria') +
+    s(i?.battery != null ? i.battery + '%' : '—', 'Bateria') +
+    s(i ? Math.round(i.hz) + ' Hz' : '—', 'Tela agora');
+}
+function checks(i) {
+  const t = [];
+  if (i.thermal >= 2) t.push('Aparelho aquecido: espere esfriar antes de jogar.');
+  if (i.batteryTemp >= 40) t.push('Bateria a ' + i.batteryTemp + ' °C: tire a capa e evite jogar carregando.');
+  if (i.powerSave) t.push('Economia de bateria ligada: desligue para não limitar o desempenho.');
+  if (i.lowMemory) t.push('Android informa pouca memória: feche apps ou reinicie.');
+  if (i.diskFree / i.diskTotal < 0.1) t.push('Menos de 10% de armazenamento livre.');
+  if (i.battery < 20 && !i.charging) t.push('Bateria abaixo de 20%.');
+  if (i.network === 'Sem conexão') t.push('Sem internet.');
+  return t;
+}
+const snap = i => [['RAM disponível', gb(i.ramFree)], ['Temp. bateria', i.batteryTemp != null ? i.batteryTemp + ' °C' : NA], ['Estado térmico', THERM[i.thermal] ?? NA], ['Não Perturbe', i.dndOn ? 'Ligado' : 'Desligado']];
+
+function optimize() {
+  const out = $('#result');
+  if (!N) { out.innerHTML = '<div class="card"><p>A otimização exige o APK. Nada foi alterado.</p></div>'; return }
+  out.innerHTML = '<div class="card"><p>Analisando…</p></div>';
+  const before = info(), freed = N.clearOwnCache(), dnd = N.setGameDnd(true), apps = JSON.parse(N.recentApps());
+  setTimeout(() => {
+    if (!out.isConnected) return;
+    const after = info(), a = snap(after), tips = checks(after), diff = (after.ramFree - before.ramFree) / 1048576;
+    out.innerHTML = `<h2>Ações executadas</h2><div class="card">${row('Cache do PACK apagado', (freed / 1024).toFixed(0) + ' KB')}${row('Não Perturbe', dnd ? 'Ativado' : 'Sem permissão')}</div>
+    ${dnd ? btn('Encerrar sessão (restaurar notificações)', 'restore', 1) : btn('Permitir Não Perturbe', 'open:dnd', 1) + '<p class="small">Serve para silenciar interrupções durante a partida. Depois de permitir, toque em Otimizar de novo.</p>'}
+    <h2>Antes → depois</h2><div class="card">${snap(before).map((x, k) => row(x[0], x[1] + ' → ' + a[k][1])).join('')}</div>
+    <p class="small">Diferença de RAM: ${diff.toFixed(0)} MB. A memória oscila sozinha; essa variação não prova ganho de desempenho.</p>
+    <h2>Pontos de atenção</h2><div class="card">${tips.length ? tips.map(t => row('•', t)).join('') : '<p>Nenhum problema detectado nas verificações.</p>'}</div>
+    <h2>Apps usados na última hora</h2><div class="card">${!after.usageAccess ? '<p>O acesso ao uso permite listar apps recentes.</p>' + btn('Permitir acesso ao uso', 'open:usage', 1) : apps.length ? apps.map(x => `<div class="row"><span>${esc(x.name)}</span><button data-a="open:app:${esc(x.pkg)}" style="color:var(--or)">Gerenciar</button></div>`).join('') + '<p class="small">Usados recentemente, não necessariamente abertos. No Android 14 um app não pode encerrar outros; use "Forçar parada" se quiser.</p>' : '<p>Nenhum.</p>'}</div>`;
+  }, 1500);
+}
+
+const SENS = ['Geral','Ponto vermelho','Mira 2x','Mira 4x','Mira AWM','Olhadinha'];
+let profile = 'Perfil 1', sight = 0, tuneMsg = '';
+const steps = {};
+function tune(dir) {
+  sight = +$('#as').value; const p = profiles(); if (!p[profile]) profile = Object.keys(p)[0];
+  const key = profile + '|' + sight, st = steps[key] || { size: 8, dir: 0 };
+  if (!dir) { delete steps[key]; tuneMsg = `${SENS[sight]} mantida em ${p[profile][sight]}.`; render(); return }
+  if (st.dir && st.dir !== dir) st.size = Math.max(1, Math.round(st.size / 2));
+  st.dir = dir; steps[key] = st;
+  const old = p[profile][sight], val = Math.max(0, Math.min(200, old + dir * st.size));
+  p[profile][sight] = val; save('pack.aim', p);
+  tuneMsg = `${SENS[sight]}: ${old} → ${val}. Coloque no jogo e teste de novo.`; render();
+}
+const profiles = () => load('pack.aim', {'Perfil 1': SENS.map(() => 100)});
+
+function calibrate() {
+  const a = $('#arena'), tg = $('#tg'), cr = $('#cr'), out = $('#cr2');
+  let n = 0, res = [], start = null, t = {x:50,y:30};
+  const put = (el, p) => { el.style.left = p.x + '%'; el.style.top = p.y + '%' };
+  const next = () => { t = {x: 15 + Math.random() * 70, y: 10 + Math.random() * 45}; put(tg, t); put(cr, {x:50,y:85}) };
+  const pos = e => { const r = a.getBoundingClientRect(); return {x: 50 + (e.clientX - start.x) / r.width * 100, y: 85 + (e.clientY - start.y) / r.height * 100} };
+  a.onpointerdown = e => { e.preventDefault(); if (n >= 10) { n = 0; res = []; next(); out.innerHTML = '<p>Novo teste.</p>' } start = {x:e.clientX, y:e.clientY, t:e.timeStamp}; a.setPointerCapture(e.pointerId) };
+  a.onpointermove = e => { if (start) put(cr, pos(e)) };
+  a.onpointercancel = () => { start = null; put(cr, {x:50,y:85}) };
+  a.onpointerup = e => {
+    if (!start) return; const p = pos(e), r = a.getBoundingClientRect(), k = r.height / r.width;
+    const dx = t.x - 50, dy = (t.y - 85) * k, mx = p.x - 50, my = (p.y - 85) * k, len = Math.hypot(dx, dy);
+    const time = e.timeStamp - start.t; start = null;
+    if (Math.hypot(mx, my) < 3) { put(cr, {x:50,y:85}); return }
+    res.push({ratio: (mx * dx + my * dy) / (len * len), err: Math.hypot(mx - dx, my - dy), time}); n++;
+    if (n < 10) { out.innerHTML = row('Alvo', n + ' de 10'); next(); return }
+    const sorted = res.map(x => x.ratio).sort((x, y) => x - y), med = (sorted[4] + sorted[5]) / 2;
+    const avg = f => res.reduce((s, x) => s + x[f], 0) / res.length;
+    const delta = Math.abs(med - 1) < .06 ? 0 : Math.max(-10, Math.min(10, Math.round((1 - med) * 40)));
+    const idx = +$('#cs').value, pr = profiles(); if (!pr[profile]) profile = Object.keys(pr)[0];
+    const old = pr[profile][idx], val = Math.max(0, Math.min(200, old + delta));
+    out.innerHTML = row('Seu arrasto', delta < 0 ? 'Passando do alvo' : delta > 0 ? 'Parando antes' : 'Na medida') + row('Alcance (mediana)', (med * 100).toFixed(0) + '% da distância') + row('Erro médio', avg('err').toFixed(1) + '% da largura') + row('Tempo médio', avg('time').toFixed(0) + ' ms') + row(SENS[idx], old + ' → ' + val) + (val !== old ? '<button class="btn" id="ap">Aplicar no perfil</button>' : '') + '<p class="small">Toque na área para repetir.</p>';
+    const ap = $('#ap'); if (ap) ap.onclick = () => { const q = profiles(); q[profile][idx] = val; save('pack.aim', q); ap.textContent = 'Salvo em ' + profile + ' ✓'; ap.disabled = true };
+  };
+  next();
+}
+
+const HUDDEF = [{n:'Mover',x:15,y:68,s:22,o:80},{n:'Atirar',x:82,y:62,s:18,o:90},{n:'Atirar E',x:10,y:30,s:14,o:70},{n:'Mira',x:90,y:42,s:12,o:80},{n:'Pular',x:92,y:70,s:12,o:80},{n:'Agachar',x:84,y:86,s:11,o:80},{n:'Gelo',x:70,y:80,s:12,o:90},{n:'Recarga',x:68,y:60,s:10,o:70}];
+let hud = load('pack.hud', null) || structuredClone(HUDDEF), sel = 0;
+function drawHud() {
+  const box = $('#hud'); box.innerHTML = '';
+  hud.forEach((b, k) => {
+    const d = document.createElement('div'); d.textContent = b.n; d.className = k === sel ? 'on' : '';
+    d.style.cssText = `left:${b.x}%;top:${b.y}%;width:${b.s * .6}%;aspect-ratio:1;opacity:${b.o / 100}`;
+    d.onpointerdown = e => { sel = k; d.setPointerCapture(e.pointerId); box.querySelectorAll('div').forEach(x => x.className = ''); d.className = 'on'; sync() };
+    d.onpointermove = e => { if (!d.hasPointerCapture(e.pointerId)) return; const r = box.getBoundingClientRect(); b.x = Math.max(0, Math.min(100, (e.clientX - r.left) / r.width * 100)); b.y = Math.max(0, Math.min(100, (e.clientY - r.top) / r.height * 100)); d.style.left = b.x + '%'; d.style.top = b.y + '%' };
+    d.onpointerup = () => save('pack.hud', hud);
+    box.appendChild(d);
+  }); sync();
+}
+function sync() { const b = hud[sel]; $('#sn').textContent = b.n; $('#ss').value = b.s; $('#so').value = b.o }
+
+let samples = [];
+function chart(v) {
+  samples.push(v); if (samples.length > 60) samples.shift();
+  const c = $('#ch'), x = c.getContext('2d'); c.width = 600; c.height = 160;
+  x.strokeStyle = '#e8620c'; x.lineWidth = 3; x.beginPath();
+  samples.forEach((s, k) => x[k ? 'lineTo' : 'moveTo'](k * 10, 158 - s * 1.55)); x.stroke();
+}
+
+const PAGES = {
+ home() { return `<h1>GAME BOOST</h1><p>Prepare seu aparelho para jogar</p>${notice()}<h2>Painel de desempenho</h2><div class="grid" id="st"></div>${btn('OTIMIZAR AGORA','go:boost:run')}<h2>Ferramentas</h2><div class="grid">${TOOLS.map(t => `<button class="tool" data-a="go:${t[0]}">${icon(I[t[3]])}<b>${t[1]}</b><span>${t[2]}</span></button>`).join('')}</div>` },
+ boost() { return head('GAME BOOST','Ações reais permitidas pelo Android') + notice() + btn('OTIMIZAR AGORA','opt') + '<div id="result"></div>' },
+ ff() { const i = info(), t = i ? checks(i) : []; return head('FREE FIRE BOOST','Verificação antes da partida') + notice() +
+   (i ? `<div class="card">${row('Free Fire', i.freeFire ? 'Instalado' : 'Não encontrado')}${row('Free Fire MAX', i.freeFireMax ? 'Instalado' : 'Não encontrado')}${row('Rede', i.network)}${row('Estado térmico', THERM[i.thermal] ?? NA)}</div><div class="card">${t.length ? t.map(x => row('•', x)).join('') : '<p>Verificações sem alertas.</p>'}</div>` : '') +
+   btn('Preparar aparelho','go:boost:run') + (i?.freeFire ? btn('Abrir Free Fire','open:game:com.dts.freefireth',1) : '') + (i?.freeFireMax ? btn('Abrir Free Fire MAX','open:game:com.dts.freefiremax',1) : '') + '<p class="small">O PACK não altera arquivos nem a memória do jogo.</p>' },
+ aim() { const p = profiles(); if (!p[profile]) profile = Object.keys(p)[0]; return head('AIM CONFIG','Guarde perfis e digite os valores no jogo') +
+   btn('CALIBRAR SENSIBILIDADE','go:cal') + `<div class="card"><b>AJUSTAR SENSI PELO TREINO</b><p class="small">Teste no campo de treino e diga o que aconteceu.</p><select id="as">${SENS.map((n, k) => `<option value="${k}" ${k === sight ? 'selected' : ''}>${n}</option>`).join('')}</select>${btn('Passa da cabeça','tune:-1',1)}${btn('Gruda no peito','tune:1',1)}${btn('Está pegando bem','tune:0',1)}<p id="tr2" class="small">${tuneMsg}</p></div><select id="prof">${Object.keys(p).map(k => `<option ${k === profile ? 'selected' : ''}>${esc(k)}</option>`).join('')}</select><div class="card">${SENS.map((n, k) => `<div class="row" style="display:block"><b>${n}: <i id="v${k}">${p[profile][k]}</i></b><input type="range" min="0" max="200" value="${p[profile][k]}" data-s="${k}"></div>`).join('')}</div><input type="text" id="pn" maxlength="30" placeholder="Nome do novo perfil">${btn('Salvar como novo perfil','newp',1)}${btn('Copiar valores','copy')}<p class="small">Os valores iniciais são neutros, não uma recomendação. Ajuste aos poucos no treino. O PACK não muda a sensibilidade dentro do jogo.</p>` },
+ cal() { return head('CALIBRADOR','Arraste em qualquer ponto para levar a mira ao alvo e solte') + `<select id="cs">${SENS.map((n, k) => `<option value="${k}">${n}</option>`).join('')}</select><div id="arena"><i id="tg"></i><i id="cr">+</i></div><div class="card" id="cr2"><p>10 alvos. Arraste rápido, como no jogo.</p></div><p class="small">A sugestão se baseia no seu arrasto dentro do PACK. É um ponto de partida: confirme no campo de treino. Nada é alterado no jogo.</p>` },
+ ping() { return head('PING BOOST','Latência, variação e falhas de conexão') + notice() + `<div class="card" id="net"></div><select id="host"><option value="1.1.1.1">Cloudflare</option><option value="www.google.com">Google</option><option value="ff.garena.com">Site do Free Fire (Garena)</option></select>${btn('Testar conexão (10 tentativas)','ping')}<div id="pr"></div>${btn('Abrir Wi-Fi','open:wifi',1)}<p class="small">Mede o tempo de conexão TCP até o servidor escolhido. Não é o ping da partida e não reduz a latência.</p>` },
+ touch() { return head('TOUCH BOOST','Toque e arraste com vários dedos') + `<div id="pad"></div><div class="card">${row('Dedos agora','<i id="tn">0</i>')}${row('Máximo detectado','<i id="tm">0</i>')}${row('Amostras por segundo','<i id="tr">—</i>')}${row('Atraso até o app (média)','<i id="td">—</i>')}</div><p class="small">Medido dentro do PACK. Não é a latência total da tela e não altera a resposta ao toque.</p>` },
+ fps() { const i = info(); return head('FPS BOOST','Quadros desta tela do PACK') + notice() + `<div class="card">${row('FPS do PACK agora','<i id="f">medindo…</i>')}${row('Pior intervalo no último segundo','<i id="fw">—</i>')}${row('Taxa atual da tela', i ? Math.round(i.hz) + ' Hz' : NA)}${row('Taxas suportadas', i ? i.modes.join(', ') + ' Hz' : NA)}</div>${btn('Abrir configurações de tela','open:display')}${btn('Economia de bateria','open:battery',1)}<p class="small">Este número não é o FPS do Free Fire. A tela não passa da maior taxa suportada.</p>` },
+ hud() { return head('HUD CREATOR','Arraste os botões. Layout de referência') + `<div id="hud"></div><div class="card"><b id="sn"></b><p class="small">Tamanho</p><input type="range" id="ss" min="6" max="35"><p class="small">Opacidade</p><input type="range" id="so" min="20" max="100"></div>${btn('Salvar HUD','savehud')}${btn('Copiar posições','copyhud',1)}${btn('Restaurar padrão','resethud',1)}<p class="small">Replique o layout no editor de HUD do próprio jogo.</p>` },
+ ram() { samples = []; return head('RAM MONITOR','Uso de memória, 1 leitura por segundo') + notice() + '<div class="card"><div id="rm"></div><canvas id="ch"></canvas></div>' + btn('Abrir armazenamento','o
